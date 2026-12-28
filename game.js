@@ -55,13 +55,14 @@
   const LANG_KEY = 'orbit_snap_lang';
   const NAME_KEY = 'orbit_snap_player_name';
   const PENDING_SCORE_KEY = 'orbit_snap_pending_score';
+  const SUBMITTED_BEST_KEY = 'orbit_snap_submitted_best';
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
   const I18N = {
     tr: {
       best: 'EN İYİ',
       miniTag: 'TEK DOKUNUŞ • OFFLINE',
-      sub: 'DOKUN VE FIRLA — YÖRÜNGEDEN YÖRÜNGEYE ATLA',
+      sub: 'DOKUN VE FIRLA, YÖRÜNGEDEN YÖRÜNGEYE ATLA',
       tapStart: 'BAŞLAMAK İÇİN DOKUN',
       aimAndTap: 'HİZALA VE DOKUN!',
       score: 'SKOR',
@@ -99,8 +100,9 @@
       lbOffline: 'Bağlantı yok. Skorun kaydedildi, internet gelince gönderilecek.',
       lbSoon: 'Online liderlik tablosu bağlanıyor...',
       lbNeedName: 'Global tabloya girmek için 🏆 simgesinden takma ad kaydet!',
-      lbSent: (s) => `Global tabloya gönderildi! (${s})`,
-      lbQueued: 'Çevrimdışı — bağlantı gelince gönderilecek.',
+      lbSent: (s) => `Rekorun global tabloya kaydedildi! (${s})`,
+      lbAlreadyBest: (s) => `En iyi skorun tabloda: ${s}`,
+      lbQueued: 'Çevrimdışı: bağlantı gelince gönderilecek.',
       lbInvalidName: '2–14 karakter arası bir ad gir.',
       skins: { neon: 'NEON', gold: 'ALTIN KUYRUK', ghost: 'HAYALET', volt: 'YILDIRIM', nova: 'SÜPERNOVA' },
       medals: {
@@ -115,7 +117,7 @@
     en: {
       best: 'BEST',
       miniTag: 'ONE TAP • OFFLINE',
-      sub: 'TAP TO LAUNCH — SNAP FROM ORBIT TO ORBIT',
+      sub: 'TAP TO LAUNCH, SNAP FROM ORBIT TO ORBIT',
       tapStart: 'TAP TO START',
       aimAndTap: 'AIM & TAP!',
       score: 'SCORE',
@@ -153,8 +155,9 @@
       lbOffline: 'Offline. Your score is saved and will sync later.',
       lbSoon: 'Global leaderboard is connecting...',
       lbNeedName: 'Tap 🏆 to set a nickname and join the leaderboard!',
-      lbSent: (s) => `Submitted to leaderboard! (${s})`,
-      lbQueued: 'Offline — will submit when back online.',
+      lbSent: (s) => `New best saved to leaderboard! (${s})`,
+      lbAlreadyBest: (s) => `Your best is on the board: ${s}`,
+      lbQueued: 'Offline: will submit when back online.',
       lbInvalidName: 'Enter 2–14 characters.',
       skins: { neon: 'NEON', gold: 'GOLD TAIL', ghost: 'GHOST', volt: 'VOLT', nova: 'SUPERNOVA' },
       medals: {
@@ -391,6 +394,23 @@
     }
   }
 
+  function loadSubmittedBest() {
+    try {
+      const v = parseInt(localStorage.getItem(SUBMITTED_BEST_KEY) || '0', 10);
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveSubmittedBest(v) {
+    try {
+      localStorage.setItem(SUBMITTED_BEST_KEY, String(Math.floor(v)));
+    } catch {
+      // Yoksay
+    }
+  }
+
   async function postScoreRow(payload) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
       method: 'POST',
@@ -416,14 +436,21 @@
       if (!silent) lbStatus.textContent = d.lbNeedName;
       return;
     }
+    const cleanVal = Math.min(500, Math.floor(val));
+    if (cleanVal <= submittedBest) {
+      if (!silent) lbStatus.textContent = d.lbAlreadyBest(submittedBest);
+      return;
+    }
     const payload = {
       player_name: playerName.slice(0, 14),
-      score: Math.min(500, Math.floor(val)),
+      score: cleanVal,
       skin: getSkinObj().id,
       max_streak: Math.max(0, Math.floor(streakVal)),
     };
     try {
       await postScoreRow(payload);
+      submittedBest = cleanVal;
+      saveSubmittedBest(submittedBest);
       setPendingScore(null);
       if (!silent) lbStatus.textContent = d.lbSent(payload.score);
       trackEvent('score_submit', { score: payload.score, lang });
@@ -440,8 +467,14 @@
     if (!isLeaderboardReady() || !playerName || playerName.length < 2) return;
     const pending = getPendingScore();
     if (!pending) return;
+    if (pending.score <= submittedBest) {
+      setPendingScore(null);
+      return;
+    }
     try {
       await postScoreRow({ ...pending, player_name: playerName.slice(0, 14) });
+      submittedBest = pending.score;
+      saveSubmittedBest(submittedBest);
       setPendingScore(null);
     } catch {
       // Hala çevrimdışı
@@ -462,7 +495,7 @@
     }
     lbList.innerHTML = `<div class="lb-empty">${d.lbLoading}</div>`;
     try {
-      let query = `${SUPABASE_URL}/rest/v1/scores?select=player_name,score,skin,created_at&order=score.desc,created_at.asc&limit=15`;
+      let query = `${SUPABASE_URL}/rest/v1/scores?select=player_name,score,skin,created_at&order=score.desc,created_at.asc&limit=60`;
       if (period === 'today') {
         const start = new Date();
         start.setHours(0, 0, 0, 0);
@@ -475,8 +508,17 @@
         },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const rows = await res.json();
-      if (!rows || rows.length === 0) {
+      const rawRows = await res.json();
+      const seen = new Set();
+      const rows = [];
+      for (const row of rawRows || []) {
+        const key = (row.player_name || '').trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        rows.push(row);
+        if (rows.length >= 15) break;
+      }
+      if (rows.length === 0) {
         lbList.innerHTML = `<div class="lb-empty">${d.lbEmpty}</div>`;
         return;
       }
@@ -562,6 +604,7 @@
   let startBest = best;
   let selectedSkin = loadSkin();
   let playerName = loadPlayerName();
+  let submittedBest = loadSubmittedBest();
   let lbOpen = false;
   let lbPeriod = 'today';
   let shownRedTip = false;
@@ -1709,14 +1752,19 @@
       playerNameInput.focus();
       return;
     }
+    const nameChanged = cleaned.toLowerCase() !== playerName.toLowerCase();
     playerName = cleaned;
     savePlayerName(playerName);
+    if (nameChanged) {
+      submittedBest = 0;
+      saveSubmittedBest(0);
+    }
     saveNameBtn.textContent = d.lbSaved;
     setTimeout(() => {
       saveNameBtn.textContent = t().lbSave;
     }, 1500);
-    // Mevcut rekoru da tabloya yolla
-    if (best > 0) {
+    // Mevcut rekoru yeni isimle 1 kez tabloya yolla
+    if (best > submittedBest) {
       await submitScore(best, maxStreak, true);
     }
     fetchLeaderboard(lbPeriod);
