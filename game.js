@@ -619,6 +619,51 @@
     }
   }
 
+  async function syncBestFromServer() {
+    if (!isLeaderboardReady()) return;
+    try {
+      const headers = {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      };
+      let rows = [];
+      const byDev = await fetch(
+        `${SUPABASE_URL}/rest/v1/scores?select=player_name,score&device_id=eq.${encodeURIComponent(deviceId)}&limit=1`,
+        { headers }
+      );
+      if (byDev.ok) {
+        rows = await byDev.json();
+      }
+      if ((!rows || rows.length === 0) && playerName && playerName.length >= 2) {
+        const byName = await fetch(
+          `${SUPABASE_URL}/rest/v1/scores?select=player_name,score&player_name=ilike.${encodeURIComponent(playerName)}&limit=1`,
+          { headers }
+        );
+        if (byName.ok) {
+          rows = await byName.json();
+        }
+      }
+      if (Array.isArray(rows) && rows.length > 0) {
+        const serverScore = Number(rows[0].score) || 0;
+        if (serverScore > best) {
+          best = serverScore;
+          saveBest(best);
+          bestVal.textContent = String(best);
+          for (const s of SKINS) {
+            if (best >= s.req) unlockedNotified.add(s.id);
+          }
+          updateSkinButton();
+        }
+        if (serverScore > submittedBest) {
+          submittedBest = serverScore;
+          saveSubmittedBest(submittedBest);
+        }
+      }
+    } catch {
+      // Çevrimdışıysa yerel skorla devam et
+    }
+  }
+
   function openLeaderboard() {
     lbOpen = true;
     lbNameMsg.textContent = '';
@@ -902,6 +947,7 @@
   function updateSoundIcons() {
     soundOnIcon.classList.toggle('hidden', audio.muted);
     soundOffIcon.classList.toggle('hidden', !audio.muted);
+    muteBtn.setAttribute('aria-pressed', String(audio.muted));
   }
 
   function getSkinObj() {
@@ -1852,6 +1898,7 @@
 
   skinBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    skinBtn.blur();
     audio.unlock();
     cycleSkin();
   });
@@ -1860,6 +1907,7 @@
   langBtn.addEventListener('mousedown', (e) => e.stopPropagation());
   langBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    langBtn.blur();
     lang = lang === 'tr' ? 'en' : 'tr';
     try {
       localStorage.setItem(LANG_KEY, lang);
@@ -1873,6 +1921,7 @@
   lbBtn.addEventListener('mousedown', (e) => e.stopPropagation());
   lbBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    lbBtn.blur();
     audio.unlock();
     openLeaderboard();
   });
@@ -2005,6 +2054,7 @@
 
   muteBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    muteBtn.blur();
     audio.unlock();
     audio.toggleMute();
     updateSoundIcons();
@@ -2062,5 +2112,6 @@
   applyLanguage();
   resetRun(false);
   flushPendingScore();
+  syncBestFromServer();
   requestAnimationFrame(loop);
 })();
