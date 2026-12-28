@@ -31,6 +31,10 @@
   const finalScore = document.getElementById('finalScore');
   const finalBest = document.getElementById('finalBest');
   const finalStreak = document.getElementById('finalStreak');
+  const goInlineLb = document.getElementById('goInlineLb');
+  const goNameInput = document.getElementById('goNameInput');
+  const goSaveScoreBtn = document.getElementById('goSaveScoreBtn');
+  const goOpenLbBtn = document.getElementById('goOpenLbBtn');
   const shareBtn = document.getElementById('shareBtn');
   const restartBtn = document.getElementById('restartBtn');
   const lbStatus = document.getElementById('lbStatus');
@@ -108,6 +112,9 @@
       lbNameTaken: 'Bu ad zaten alınmış, başka bir ad seç.',
       lbNameSaved: 'Takma ad kaydedildi.',
       lbInvalidName: '2 ile 14 karakter arası bir ad gir.',
+      lbQuickAdd: 'TABLOYA EKLE',
+      lbQuickPlaceholder: (b) => `Adını yaz (en iyi: ${b})`,
+      lbViewBoard: '🏆 Liderlik Tablosunu Gör',
       skins: { neon: 'NEON', gold: 'ALTIN KUYRUK', ghost: 'HAYALET', volt: 'YILDIRIM', nova: 'SÜPERNOVA' },
       medals: {
         legend: 'EFSANE MADALYA',
@@ -165,6 +172,9 @@
       lbNameTaken: 'That name is taken, pick another.',
       lbNameSaved: 'Nickname saved.',
       lbInvalidName: 'Enter 2 to 14 characters.',
+      lbQuickAdd: 'SUBMIT',
+      lbQuickPlaceholder: (b) => `Nickname (best: ${b})`,
+      lbViewBoard: '🏆 View Leaderboard',
       skins: { neon: 'NEON', gold: 'GOLD TAIL', ghost: 'GHOST', volt: 'VOLT', nova: 'SUPERNOVA' },
       medals: {
         legend: 'LEGEND MEDAL',
@@ -630,6 +640,9 @@
     newRecordBadge.textContent = d.newRecord;
     shareBtn.textContent = d.challenge;
     restartBtn.textContent = d.replay;
+    goSaveScoreBtn.textContent = d.lbQuickAdd;
+    goOpenLbBtn.textContent = d.lbViewBoard;
+    goNameInput.placeholder = d.lbQuickPlaceholder(best);
     instantHint.textContent = d.instantHint;
     lbTitle.textContent = d.lbTitle;
     lbTabToday.textContent = d.lbToday;
@@ -1222,7 +1235,17 @@
     bestVal.textContent = String(best);
     updateSkinButton();
     gameOverOverlay.classList.remove('hidden');
-    submitScore(score, maxStreak, false);
+
+    const topScore = Math.max(score, best);
+    if (!playerName && topScore >= 5 && isLeaderboardReady()) {
+      goNameInput.value = '';
+      goNameInput.placeholder = t().lbQuickPlaceholder(topScore);
+      goInlineLb.classList.remove('hidden');
+      lbStatus.textContent = '';
+    } else {
+      goInlineLb.classList.add('hidden');
+      submitScore(topScore, maxStreak, false);
+    }
   }
 
   // --- Güncelleme ---
@@ -1707,7 +1730,7 @@
   gameOverOverlay.addEventListener(
     'touchstart',
     (e) => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button, input')) return;
       if (performance.now() >= canRestartAt) {
         e.preventDefault();
         resetRun(true);
@@ -1717,7 +1740,7 @@
   );
 
   gameOverOverlay.addEventListener('mousedown', (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, input')) return;
     if (performance.now() >= canRestartAt) {
       resetRun(true);
     }
@@ -1798,6 +1821,46 @@
   lbTabAll.addEventListener('click', (e) => {
     e.stopPropagation();
     fetchLeaderboard('all');
+  });
+
+  goNameInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') goSaveScoreBtn.click();
+  });
+
+  goSaveScoreBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const d = t();
+    const cleaned = goNameInput.value.trim().slice(0, 14);
+    if (cleaned.length < 2) {
+      lbStatus.textContent = d.lbInvalidName;
+      goNameInput.focus();
+      return;
+    }
+
+    const prevName = playerName;
+    const prevSubmitted = submittedBest;
+    playerName = cleaned;
+    submittedBest = 0;
+
+    const topScore = Math.max(score, best);
+    const res = await submitScore(topScore, maxStreak, false);
+    if (res && res.status === 'name_taken') {
+      playerName = prevName;
+      submittedBest = prevSubmitted;
+      lbStatus.textContent = d.lbNameTaken;
+      goNameInput.focus();
+      return;
+    }
+
+    savePlayerName(playerName);
+    goInlineLb.classList.add('hidden');
+  });
+
+  goOpenLbBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    openLeaderboard();
   });
 
   saveNameBtn.addEventListener('click', async (e) => {

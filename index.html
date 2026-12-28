@@ -17,7 +17,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <title>ORBIT SNAP</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M59MBZ4NRX"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -25,7 +25,7 @@
     gtag('js', new Date());
     gtag('config', 'G-M59MBZ4NRX');
   </script>
-  <script defer src="game.js?v=6"></script>
+  <script defer src="game.js?v=7"></script>
 </head>
 <body>
   <canvas id="gameCanvas" aria-label="ORBIT SNAP oyun alanı"></canvas>
@@ -95,10 +95,15 @@
           <strong id="finalStreak">x0</strong>
         </div>
       </div>
+      <div id="goInlineLb" class="go-inline-lb hidden">
+        <input id="goNameInput" class="lb-input" type="text" maxlength="14" placeholder="Adını yaz" autocomplete="nickname" />
+        <button id="goSaveScoreBtn" class="btn btn-share go-save-btn" type="button">TABLOYA EKLE</button>
+      </div>
       <div class="go-actions">
         <button id="shareBtn" class="btn btn-share" type="button">MEYDAN OKU</button>
         <button id="restartBtn" class="btn btn-play" type="button">TEKRAR OYNA</button>
       </div>
+      <button id="goOpenLbBtn" class="go-lb-link" type="button">🏆 Liderlik Tablosunu Gör</button>
       <p id="lbStatus" class="lb-status"></p>
       <p id="instantHint" class="instant-hint">Hemen yeniden başlamak için herhangi bir yere dokun</p>
     </div>

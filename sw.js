@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neon-orbit-snap-v6';
+const CACHE_NAME = 'neon-orbit-snap-v7';
 const ASSETS = [
   './',
   './index.html',
