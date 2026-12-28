@@ -25,6 +25,7 @@
   const gameOverOverlay = document.getElementById('gameOverOverlay');
   const newRecordBadge = document.getElementById('newRecordBadge');
   const medalBadge = document.getElementById('medalBadge');
+  const deathReasonEl = document.getElementById('deathReason');
   const goScoreLabel = document.getElementById('goScoreLabel');
   const goBestLabel = document.getElementById('goBestLabel');
   const goStreakLabel = document.getElementById('goStreakLabel');
@@ -95,6 +96,9 @@
       copyPrompt: 'Linki kopyala:',
       avoidRed: 'KIRMIZIDAN KAÇ!',
       ringShrinking: 'HALKA KÜÇÜLÜYOR! HIZLI ATLA!',
+      deathRedArc: 'KIRMIZI YAYA ÇARPTIN!',
+      deathShrunk: 'SÜRE DOLDU!',
+      deathMissed: 'YÖRÜNGEYİ KAÇIRDIN!',
       lbTitle: '🏆 LİDERLİK TABLOSU',
       lbToday: 'BUGÜN',
       lbAll: 'TÜM ZAMANLAR',
@@ -155,6 +159,9 @@
       copyPrompt: 'Copy link:',
       avoidRed: 'AVOID RED!',
       ringShrinking: 'RING SHRINKING! JUMP FAST!',
+      deathRedArc: 'HIT RED ARC!',
+      deathShrunk: 'RING COLLAPSED!',
+      deathMissed: 'MISSED ORBIT!',
       lbTitle: '🏆 LEADERBOARD',
       lbToday: 'TODAY',
       lbAll: 'ALL TIME',
@@ -667,7 +674,9 @@
   let height = 760;
   let dpr = 1;
 
-  let state = 'start'; // 'start' | 'orbit' | 'fly' | 'gameover'
+  let state = 'start'; // 'start' | 'orbit' | 'fly' | 'dying' | 'gameover'
+  let deathTimer = 0;
+  let deathImpact = null; // { x, y, reasonKey }
   let score = 0;
   let best = loadBest();
   let startBest = best;
@@ -990,6 +999,9 @@
     shakeMag = 0;
     hitStop = 0;
     flashAlpha = 0;
+    deathTimer = 0;
+    deathImpact = null;
+    deathReasonEl.classList.add('hidden');
     particles = [];
     shockwaves = [];
     popups = [];
@@ -1065,11 +1077,11 @@
   }
 
   function launchOrb() {
-    // Çıkışta kırmızı kalkan yayına denk geldi mi kontrol et
+    // Çıkışta kırmızı kalkan yayına denk geldi mi kontrol et (kenar sıyırmaları oyuncudan yana)
     if (currentRing.hazardArc) {
       const diff = Math.abs(angleDiff(orb.angle, currentRing.hazardArc.angle));
-      if (diff < currentRing.hazardArc.halfSpan - 0.05) {
-        triggerGameOver(orb.x, orb.y);
+      if (diff < currentRing.hazardArc.halfSpan - 0.14) {
+        triggerDeath(orb.x, orb.y, 'red_arc');
         return;
       } else if (diff < currentRing.hazardArc.halfSpan + 0.24) {
         score += 2;
@@ -1108,11 +1120,13 @@
     // Orb'un yeni yörüngedeki başlangıç açısı
     orb.angle = Math.atan2(orb.y - targetRing.y, orb.x - targetRing.x);
 
-    // Kırmızı kalkan yayına indi mi kontrol et
+    // Kırmızı kalkan yayına indi mi kontrol et (kenar sıyırmaları oyuncudan yana)
     if (targetRing.hazardArc) {
       const diff = Math.abs(angleDiff(orb.angle, targetRing.hazardArc.angle));
-      if (diff < targetRing.hazardArc.halfSpan - 0.04) {
-        triggerGameOver(orb.x, orb.y);
+      if (diff < targetRing.hazardArc.halfSpan - 0.14) {
+        const hitX = targetRing.x + Math.cos(orb.angle) * targetRing.r;
+        const hitY = targetRing.y + Math.sin(orb.angle) * targetRing.r;
+        triggerDeath(hitX, hitY, 'red_arc');
         return;
       } else if (diff < targetRing.hazardArc.halfSpan + 0.24) {
         score += 2;
@@ -1203,16 +1217,39 @@
     state = 'orbit';
   }
 
-  function triggerGameOver(x, y) {
-    state = 'gameover';
-    canRestartAt = performance.now() + 360;
+  function getDeathReasonText(reasonKey) {
+    const d = t();
+    if (reasonKey === 'red_arc') return d.deathRedArc;
+    if (reasonKey === 'shrunk') return d.deathShrunk;
+    return d.deathMissed;
+  }
+
+  function triggerDeath(x, y, reasonKey = 'missed') {
+    state = 'dying';
+    deathTimer = 0.65;
+    deathImpact = { x, y, reasonKey };
+    orb.x = x;
+    orb.y = y;
+
     audio.playFail();
     vibrate([50, 35, 70]);
-    addShake(15);
-    addFlash('#ff2a85', 0.3);
-    spawnParticles(x, y, '#ff2a85', 32, 80, 360, 4);
-    spawnParticles(x, y, '#ffd166', 18, 60, 260, 3.2);
-    spawnShockwave(x, y, '#ff2a85', 140, 5);
+    addShake(11);
+    addFlash('#ff2a85', 0.24);
+    spawnParticles(x, y, '#ff2a85', 24, 70, 300, 3.6);
+    spawnParticles(x, y, '#ffd166', 14, 50, 220, 3.0);
+    spawnShockwave(x, y, '#ff2a85', 110, 5);
+    spawnPopup(
+      clamp(x, 96, width - 96),
+      clamp(y - 34, camY + 80, camY + height - 60),
+      getDeathReasonText(reasonKey),
+      '#ff7aa2',
+      1.12
+    );
+  }
+
+  function finalizeGameOver() {
+    state = 'gameover';
+    canRestartAt = performance.now() + 260;
 
     const isNewRecord = score > 0 && score >= best && score > startBest;
     if (score > startBest) saveBest(score);
@@ -1222,6 +1259,13 @@
     finalBest.textContent = String(best);
     finalStreak.textContent = `x${maxStreak}`;
     newRecordBadge.classList.toggle('hidden', !isNewRecord);
+
+    if (deathImpact) {
+      deathReasonEl.textContent = getDeathReasonText(deathImpact.reasonKey);
+      deathReasonEl.classList.remove('hidden');
+    } else {
+      deathReasonEl.classList.add('hidden');
+    }
 
     const medal = getMedal(score);
     if (medal) {
@@ -1284,6 +1328,15 @@
       return;
     }
 
+    // Ölüm anı donuk kare (0.65 sn boyunca neden yandığını net göster)
+    if (state === 'dying') {
+      deathTimer -= dt;
+      if (deathTimer <= 0) {
+        finalizeGameOver();
+      }
+      return;
+    }
+
     // Kamera yumuşak takip
     camY += (targetCamY - camY) * Math.min(1, dt * 7.5);
 
@@ -1332,7 +1385,7 @@
         const ratio = clamp(1 - currentRing.stayTime / currentRing.maxStay, 0, 1);
         currentRing.r = currentRing.baseR * (0.45 + 0.55 * ratio);
         if (currentRing.stayTime >= currentRing.maxStay) {
-          triggerGameOver(orb.x, orb.y);
+          triggerDeath(orb.x, orb.y, 'shrunk');
         }
       }
     } else if (state === 'fly') {
@@ -1373,7 +1426,7 @@
         screenY > height + 90 ||
         orb.flyTime > 1.8
       ) {
-        triggerGameOver(clamp(screenX, 24, width - 24), clamp(orb.y, camY + 30, camY + height - 30));
+        triggerDeath(clamp(screenX, 24, width - 24), clamp(orb.y, camY + 30, camY + height - 30), 'missed');
       }
     }
   }
@@ -1535,6 +1588,30 @@
 
   function drawOrbAndAim(pal) {
     if (state === 'gameover') return;
+    if (state === 'dying' && deathImpact) {
+      // Çarpışma anında donmuş top ve nabız gibi atan hedef halkası
+      const ix = deathImpact.x;
+      const iy = deathImpact.y - camY;
+      const pulse = Math.sin(performance.now() * 0.025) * 4;
+      ctx.save();
+      ctx.strokeStyle = '#ff2a85';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#ff2a85';
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(ix, iy, orb.r + 12 + pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ix, iy, orb.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ff2a85';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     const skinId = getSkinObj().id;
     const color = feverMode
       ? '#ffd166'
