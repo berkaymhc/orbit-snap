@@ -1,0 +1,19 @@
+{
+  "name": "ORBIT SNAP",
+  "short_name": "ORBIT SNAP",
+  "description": "Tek dokunuşlu, ritimli ve bağımlılık yapıcı yörünge sıçrama oyunu.",
+  "lang": "tr",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#060814",
+  "theme_color": "#060814",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
