@@ -528,7 +528,19 @@ body {
 .lb-name-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
+}
+
+.lb-name-msg {
+  margin: 0 0 10px;
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ff5c8a;
+}
+
+.lb-name-msg.ok {
+  color: var(--green);
 }
 
 .lb-input {

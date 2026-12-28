@@ -41,6 +41,7 @@
   const lbCloseBtn = document.getElementById('lbCloseBtn');
   const playerNameInput = document.getElementById('playerNameInput');
   const saveNameBtn = document.getElementById('saveNameBtn');
+  const lbNameMsg = document.getElementById('lbNameMsg');
   const lbTabToday = document.getElementById('lbTabToday');
   const lbTabAll = document.getElementById('lbTabAll');
   const lbList = document.getElementById('lbList');
@@ -54,6 +55,7 @@
   const SKIN_KEY = 'orbit_snap_skin';
   const LANG_KEY = 'orbit_snap_lang';
   const NAME_KEY = 'orbit_snap_player_name';
+  const DEVICE_KEY = 'orbit_snap_device_id';
   const PENDING_SCORE_KEY = 'orbit_snap_pending_score';
   const SUBMITTED_BEST_KEY = 'orbit_snap_submitted_best';
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
@@ -103,7 +105,9 @@
       lbSent: (s) => `Rekorun global tabloya kaydedildi! (${s})`,
       lbAlreadyBest: (s) => `En iyi skorun tabloda: ${s}`,
       lbQueued: 'Çevrimdışı: bağlantı gelince gönderilecek.',
-      lbInvalidName: '2–14 karakter arası bir ad gir.',
+      lbNameTaken: 'Bu ad zaten alınmış, başka bir ad seç.',
+      lbNameSaved: 'Takma ad kaydedildi.',
+      lbInvalidName: '2 ile 14 karakter arası bir ad gir.',
       skins: { neon: 'NEON', gold: 'ALTIN KUYRUK', ghost: 'HAYALET', volt: 'YILDIRIM', nova: 'SÜPERNOVA' },
       medals: {
         legend: 'EFSANE MADALYA',
@@ -158,7 +162,9 @@
       lbSent: (s) => `New best saved to leaderboard! (${s})`,
       lbAlreadyBest: (s) => `Your best is on the board: ${s}`,
       lbQueued: 'Offline: will submit when back online.',
-      lbInvalidName: 'Enter 2–14 characters.',
+      lbNameTaken: 'That name is taken, pick another.',
+      lbNameSaved: 'Nickname saved.',
+      lbInvalidName: 'Enter 2 to 14 characters.',
       skins: { neon: 'NEON', gold: 'GOLD TAIL', ghost: 'GHOST', volt: 'VOLT', nova: 'SUPERNOVA' },
       medals: {
         legend: 'LEGEND MEDAL',
@@ -376,6 +382,23 @@
     }
   }
 
+  function loadOrCreateDeviceId() {
+    try {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id || id.length < 8) {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          id = window.crypto.randomUUID();
+        } else {
+          id = `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        }
+        localStorage.setItem(DEVICE_KEY, id);
+      }
+      return id;
+    } catch {
+      return `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+  }
+
   function getPendingScore() {
     try {
       const raw = localStorage.getItem(PENDING_SCORE_KEY);
@@ -412,34 +435,53 @@
   }
 
   async function postScoreRow(payload) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_player_score`, {
       method: 'POST',
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        p_device_id: deviceId,
+        p_player_name: payload.player_name,
+        p_score: payload.score,
+        p_skin: payload.skin,
+        p_max_streak: payload.max_streak,
+      }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+
+  async function isNameTakenByOther(name) {
+    const url = `${SUPABASE_URL}/rest/v1/scores?select=device_id&player_name=ilike.${encodeURIComponent(name)}&limit=1`;
+    const res = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+    });
+    if (!res.ok) return false;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length > 0 && rows[0].device_id !== deviceId;
   }
 
   async function submitScore(val, streakVal = maxStreak, silent = false) {
     const d = t();
-    if (!val || val <= 0) return;
+    if (!val || val <= 0) return { status: 'skip' };
     if (!isLeaderboardReady()) {
       if (!silent) lbStatus.textContent = d.lbSoon;
-      return;
+      return { status: 'not_ready' };
     }
     if (!playerName || playerName.length < 2) {
       if (!silent) lbStatus.textContent = d.lbNeedName;
-      return;
+      return { status: 'no_name' };
     }
     const cleanVal = Math.min(500, Math.floor(val));
     if (cleanVal <= submittedBest) {
       if (!silent) lbStatus.textContent = d.lbAlreadyBest(submittedBest);
-      return;
+      return { status: 'already_best' };
     }
     const payload = {
       player_name: playerName.slice(0, 14),
@@ -448,18 +490,26 @@
       max_streak: Math.max(0, Math.floor(streakVal)),
     };
     try {
-      await postScoreRow(payload);
-      submittedBest = cleanVal;
-      saveSubmittedBest(submittedBest);
-      setPendingScore(null);
-      if (!silent) lbStatus.textContent = d.lbSent(payload.score);
-      trackEvent('score_submit', { score: payload.score, lang });
+      const result = await postScoreRow(payload);
+      if (result && result.status === 'name_taken') {
+        if (!silent) lbStatus.textContent = d.lbNameTaken;
+        return result;
+      }
+      if (result && result.status === 'ok') {
+        submittedBest = Math.max(cleanVal, Number(result.score) || cleanVal);
+        saveSubmittedBest(submittedBest);
+        setPendingScore(null);
+        if (!silent) lbStatus.textContent = d.lbSent(submittedBest);
+        trackEvent('score_submit', { score: submittedBest, lang });
+      }
+      return result || { status: 'ok' };
     } catch {
       const prev = getPendingScore();
       if (!prev || payload.score > prev.score) {
         setPendingScore(payload);
       }
       if (!silent) lbStatus.textContent = d.lbQueued;
+      return { status: 'queued' };
     }
   }
 
@@ -472,10 +522,14 @@
       return;
     }
     try {
-      await postScoreRow({ ...pending, player_name: playerName.slice(0, 14) });
-      submittedBest = pending.score;
-      saveSubmittedBest(submittedBest);
-      setPendingScore(null);
+      const result = await postScoreRow({ ...pending, player_name: playerName.slice(0, 14) });
+      if (result && result.status === 'ok') {
+        submittedBest = Math.max(pending.score, Number(result.score) || pending.score);
+        saveSubmittedBest(submittedBest);
+        setPendingScore(null);
+      } else if (result && result.status === 'name_taken') {
+        setPendingScore(null);
+      }
     } catch {
       // Hala çevrimdışı
     }
@@ -550,6 +604,8 @@
 
   function openLeaderboard() {
     lbOpen = true;
+    lbNameMsg.textContent = '';
+    lbNameMsg.classList.remove('ok');
     playerNameInput.value = playerName;
     lbOverlay.classList.remove('hidden');
     fetchLeaderboard(lbPeriod);
@@ -603,6 +659,7 @@
   let best = loadBest();
   let startBest = best;
   let selectedSkin = loadSkin();
+  const deviceId = loadOrCreateDeviceId();
   let playerName = loadPlayerName();
   let submittedBest = loadSubmittedBest();
   let lbOpen = false;
@@ -1747,26 +1804,53 @@
     e.stopPropagation();
     const d = t();
     const cleaned = playerNameInput.value.trim().slice(0, 14);
+    lbNameMsg.classList.remove('ok');
     if (cleaned.length < 2) {
-      playerNameInput.placeholder = d.lbInvalidName;
+      lbNameMsg.textContent = d.lbInvalidName;
       playerNameInput.focus();
       return;
     }
-    const nameChanged = cleaned.toLowerCase() !== playerName.toLowerCase();
+
+    const prevName = playerName;
+    const prevSubmitted = submittedBest;
+    const nameChanged = cleaned.toLowerCase() !== prevName.toLowerCase();
+
+    if (isLeaderboardReady() && nameChanged) {
+      try {
+        if (await isNameTakenByOther(cleaned)) {
+          lbNameMsg.textContent = d.lbNameTaken;
+          playerNameInput.focus();
+          return;
+        }
+      } catch {
+        // Çevrimdışı ise lokalde kaydet
+      }
+    }
+
     playerName = cleaned;
-    savePlayerName(playerName);
     if (nameChanged) {
       submittedBest = 0;
-      saveSubmittedBest(0);
     }
+
+    if (best > 0 && isLeaderboardReady()) {
+      const res = await submitScore(best, maxStreak, true);
+      if (res && res.status === 'name_taken') {
+        playerName = prevName;
+        submittedBest = prevSubmitted;
+        lbNameMsg.textContent = d.lbNameTaken;
+        playerNameInput.focus();
+        return;
+      }
+    }
+
+    savePlayerName(playerName);
+    if (nameChanged) saveSubmittedBest(submittedBest);
+    lbNameMsg.textContent = d.lbNameSaved;
+    lbNameMsg.classList.add('ok');
     saveNameBtn.textContent = d.lbSaved;
     setTimeout(() => {
       saveNameBtn.textContent = t().lbSave;
     }, 1500);
-    // Mevcut rekoru yeni isimle 1 kez tabloya yolla
-    if (best > submittedBest) {
-      await submitScore(best, maxStreak, true);
-    }
     fetchLeaderboard(lbPeriod);
   });
 
