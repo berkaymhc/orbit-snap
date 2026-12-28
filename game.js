@@ -284,6 +284,16 @@
     }
   }
 
+  function trackEvent(name, params = {}) {
+    try {
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', name, params);
+      }
+    } catch {
+      // Analitik engellense de oyun akmaya devam etsin
+    }
+  }
+
   function getMedal(val) {
     const m = t().medals;
     if (val >= 100) return { label: m.legend, cls: 'medal-legend' };
@@ -617,6 +627,7 @@
           vibrate([20, 15, 30]);
           spawnPopup(width * 0.5, height * 0.2, d.newSkin(d.skins[s.id]), '#ffd166', 1.25);
           updateSkinButton();
+          trackEvent('skin_unlock', { skin: s.id, score });
         }
       }
     }
@@ -682,6 +693,7 @@
       startPrompt.classList.add('hidden');
       scoreDisplay.classList.remove('hidden');
       state = 'orbit';
+      trackEvent('game_start', { lang });
     } else {
       startPrompt.classList.remove('hidden');
       scoreDisplay.classList.add('hidden');
@@ -696,6 +708,7 @@
       startPrompt.classList.add('hidden');
       scoreDisplay.classList.remove('hidden');
       state = 'orbit';
+      trackEvent('game_start', { lang });
       spawnPopup(currentRing.x, currentRing.y - currentRing.r - 28, t().aimAndTap, '#ffd166', 1.05);
       return;
     }
@@ -853,6 +866,7 @@
 
     const isNewRecord = score > 0 && score >= best && score > startBest;
     if (score > startBest) saveBest(score);
+    trackEvent('game_over', { score, max_streak: maxStreak, best, lang });
 
     finalScore.textContent = String(score);
     finalBest.textContent = String(best);
@@ -1427,6 +1441,7 @@
   shareBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     const d = t();
+    trackEvent('challenge_share', { score, lang });
     const url = `${window.location.origin}${window.location.pathname}?${d.queryKey}=${score}`;
     const text = d.shareText(score);
     try {
