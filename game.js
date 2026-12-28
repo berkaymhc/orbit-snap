@@ -8,6 +8,7 @@
   const bestLabel = document.getElementById('bestLabel');
   const bestVal = document.getElementById('bestVal');
   const targetBadge = document.getElementById('targetBadge');
+  const lbBtn = document.getElementById('lbBtn');
   const langBtn = document.getElementById('langBtn');
   const muteBtn = document.getElementById('muteBtn');
   const soundOnIcon = document.getElementById('soundOnIcon');
@@ -32,12 +33,28 @@
   const finalStreak = document.getElementById('finalStreak');
   const shareBtn = document.getElementById('shareBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const lbStatus = document.getElementById('lbStatus');
   const instantHint = document.getElementById('instantHint');
+
+  const lbOverlay = document.getElementById('lbOverlay');
+  const lbTitle = document.getElementById('lbTitle');
+  const lbCloseBtn = document.getElementById('lbCloseBtn');
+  const playerNameInput = document.getElementById('playerNameInput');
+  const saveNameBtn = document.getElementById('saveNameBtn');
+  const lbTabToday = document.getElementById('lbTabToday');
+  const lbTabAll = document.getElementById('lbTabAll');
+  const lbList = document.getElementById('lbList');
+
+  // --- Supabase Online Liderlik Yapılandırması ---
+  const SUPABASE_URL = 'https://fzgaqpussxjmnuhumrcp.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ6Z2FxcHVzc3hqbW51aHVtcmNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0NzI1MjcsImV4cCI6MjExNDA0ODUyN30.UsI_Reb4acZy_if4jdega5mHYHdMIGQplNS7Gx-55Jg';
 
   // --- Sabitler & Temalar ---
   const BEST_KEY = 'orbit_snap_best';
   const SKIN_KEY = 'orbit_snap_skin';
   const LANG_KEY = 'orbit_snap_lang';
+  const NAME_KEY = 'orbit_snap_player_name';
+  const PENDING_SCORE_KEY = 'orbit_snap_pending_score';
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
   const I18N = {
@@ -69,6 +86,22 @@
       shareTitle: 'ORBIT SNAP Meydan Okuma',
       shareText: (s) => `ORBIT SNAP'te ${s} yaptım! Geçebilir misin?`,
       copyPrompt: 'Linki kopyala:',
+      avoidRed: 'KIRMIZIDAN KAÇ!',
+      ringShrinking: 'HALKA KÜÇÜLÜYOR! HIZLI ATLA!',
+      lbTitle: '🏆 LİDERLİK TABLOSU',
+      lbToday: 'BUGÜN',
+      lbAll: 'TÜM ZAMANLAR',
+      lbPlaceholder: 'Takma ad (2-14)',
+      lbSave: 'KAYDET',
+      lbSaved: 'KAYDEDİLDİ',
+      lbLoading: 'Yükleniyor...',
+      lbEmpty: 'Henüz skor yok. İlk sıraya sen otur!',
+      lbOffline: 'Bağlantı yok. Skorun kaydedildi, internet gelince gönderilecek.',
+      lbSoon: 'Online liderlik tablosu bağlanıyor...',
+      lbNeedName: 'Global tabloya girmek için 🏆 simgesinden takma ad kaydet!',
+      lbSent: (s) => `Global tabloya gönderildi! (${s})`,
+      lbQueued: 'Çevrimdışı — bağlantı gelince gönderilecek.',
+      lbInvalidName: '2–14 karakter arası bir ad gir.',
       skins: { neon: 'NEON', gold: 'ALTIN KUYRUK', ghost: 'HAYALET', volt: 'YILDIRIM', nova: 'SÜPERNOVA' },
       medals: {
         legend: 'EFSANE MADALYA',
@@ -107,6 +140,22 @@
       shareTitle: 'ORBIT SNAP Challenge',
       shareText: (s) => `I scored ${s} in ORBIT SNAP! Can you beat it?`,
       copyPrompt: 'Copy link:',
+      avoidRed: 'AVOID RED!',
+      ringShrinking: 'RING SHRINKING! JUMP FAST!',
+      lbTitle: '🏆 LEADERBOARD',
+      lbToday: 'TODAY',
+      lbAll: 'ALL TIME',
+      lbPlaceholder: 'Nickname (2-14)',
+      lbSave: 'SAVE',
+      lbSaved: 'SAVED',
+      lbLoading: 'Loading...',
+      lbEmpty: 'No scores yet. Claim #1!',
+      lbOffline: 'Offline. Your score is saved and will sync later.',
+      lbSoon: 'Global leaderboard is connecting...',
+      lbNeedName: 'Tap 🏆 to set a nickname and join the leaderboard!',
+      lbSent: (s) => `Submitted to leaderboard! (${s})`,
+      lbQueued: 'Offline — will submit when back online.',
+      lbInvalidName: 'Enter 2–14 characters.',
       skins: { neon: 'NEON', gold: 'GOLD TAIL', ghost: 'GHOST', volt: 'VOLT', nova: 'SUPERNOVA' },
       medals: {
         legend: 'LEGEND MEDAL',
@@ -304,6 +353,171 @@
     return null;
   }
 
+  function isLeaderboardReady() {
+    return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+  }
+
+  function loadPlayerName() {
+    try {
+      return (localStorage.getItem(NAME_KEY) || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  function savePlayerName(name) {
+    try {
+      localStorage.setItem(NAME_KEY, name);
+    } catch {
+      // Yoksay
+    }
+  }
+
+  function getPendingScore() {
+    try {
+      const raw = localStorage.getItem(PENDING_SCORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function setPendingScore(payload) {
+    try {
+      if (payload) localStorage.setItem(PENDING_SCORE_KEY, JSON.stringify(payload));
+      else localStorage.removeItem(PENDING_SCORE_KEY);
+    } catch {
+      // Yoksay
+    }
+  }
+
+  async function postScoreRow(payload) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  }
+
+  async function submitScore(val, streakVal = maxStreak, silent = false) {
+    const d = t();
+    if (!val || val <= 0) return;
+    if (!isLeaderboardReady()) {
+      if (!silent) lbStatus.textContent = d.lbSoon;
+      return;
+    }
+    if (!playerName || playerName.length < 2) {
+      if (!silent) lbStatus.textContent = d.lbNeedName;
+      return;
+    }
+    const payload = {
+      player_name: playerName.slice(0, 14),
+      score: Math.min(500, Math.floor(val)),
+      skin: getSkinObj().id,
+      max_streak: Math.max(0, Math.floor(streakVal)),
+    };
+    try {
+      await postScoreRow(payload);
+      setPendingScore(null);
+      if (!silent) lbStatus.textContent = d.lbSent(payload.score);
+      trackEvent('score_submit', { score: payload.score, lang });
+    } catch {
+      const prev = getPendingScore();
+      if (!prev || payload.score > prev.score) {
+        setPendingScore(payload);
+      }
+      if (!silent) lbStatus.textContent = d.lbQueued;
+    }
+  }
+
+  async function flushPendingScore() {
+    if (!isLeaderboardReady() || !playerName || playerName.length < 2) return;
+    const pending = getPendingScore();
+    if (!pending) return;
+    try {
+      await postScoreRow({ ...pending, player_name: playerName.slice(0, 14) });
+      setPendingScore(null);
+    } catch {
+      // Hala çevrimdışı
+    }
+  }
+
+  async function fetchLeaderboard(period = lbPeriod) {
+    const d = t();
+    lbPeriod = period;
+    lbTabToday.classList.toggle('active', period === 'today');
+    lbTabToday.setAttribute('aria-selected', String(period === 'today'));
+    lbTabAll.classList.toggle('active', period === 'all');
+    lbTabAll.setAttribute('aria-selected', String(period === 'all'));
+
+    if (!isLeaderboardReady()) {
+      lbList.innerHTML = `<div class="lb-empty">${d.lbSoon}</div>`;
+      return;
+    }
+    lbList.innerHTML = `<div class="lb-empty">${d.lbLoading}</div>`;
+    try {
+      let query = `${SUPABASE_URL}/rest/v1/scores?select=player_name,score,skin,created_at&order=score.desc,created_at.asc&limit=15`;
+      if (period === 'today') {
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        query += `&created_at=gte.${encodeURIComponent(start.toISOString())}`;
+      }
+      const res = await fetch(query, {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      if (!rows || rows.length === 0) {
+        lbList.innerHTML = `<div class="lb-empty">${d.lbEmpty}</div>`;
+        return;
+      }
+      lbList.innerHTML = '';
+      rows.forEach((row, idx) => {
+        const el = document.createElement('div');
+        const isMe = playerName && row.player_name.toLowerCase() === playerName.toLowerCase();
+        el.className = `lb-row${idx < 3 ? ` top-${idx + 1}` : ''}${isMe ? ' me' : ''}`;
+
+        const rankSpan = document.createElement('span');
+        rankSpan.className = 'lb-rank';
+        rankSpan.textContent = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'lb-name';
+        nameSpan.textContent = row.player_name;
+
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'lb-score';
+        scoreSpan.textContent = String(row.score);
+
+        el.append(rankSpan, nameSpan, scoreSpan);
+        lbList.appendChild(el);
+      });
+    } catch {
+      lbList.innerHTML = `<div class="lb-empty">${d.lbOffline}</div>`;
+    }
+  }
+
+  function openLeaderboard() {
+    lbOpen = true;
+    playerNameInput.value = playerName;
+    lbOverlay.classList.remove('hidden');
+    fetchLeaderboard(lbPeriod);
+  }
+
+  function closeLeaderboard() {
+    lbOpen = false;
+    lbOverlay.classList.add('hidden');
+  }
+
   function applyLanguage() {
     const d = t();
     document.documentElement.lang = lang;
@@ -319,6 +533,11 @@
     shareBtn.textContent = d.challenge;
     restartBtn.textContent = d.replay;
     instantHint.textContent = d.instantHint;
+    lbTitle.textContent = d.lbTitle;
+    lbTabToday.textContent = d.lbToday;
+    lbTabAll.textContent = d.lbAll;
+    playerNameInput.placeholder = d.lbPlaceholder;
+    saveNameBtn.textContent = d.lbSave;
     updateSkinButton();
     updateTargetHud();
     if (state === 'gameover') {
@@ -342,6 +561,11 @@
   let best = loadBest();
   let startBest = best;
   let selectedSkin = loadSkin();
+  let playerName = loadPlayerName();
+  let lbOpen = false;
+  let lbPeriod = 'today';
+  let shownRedTip = false;
+  let shownShrinkTip = false;
   let unlockedNotified = new Set(SKINS.filter((s) => best >= s.req).map((s) => s.id));
   let streak = 0;
   let maxStreak = 0;
@@ -687,6 +911,9 @@
     updateTargetHud();
 
     gameOverOverlay.classList.add('hidden');
+    lbStatus.textContent = '';
+    shownRedTip = false;
+    shownShrinkTip = false;
     shareBtn.textContent = t().challenge;
 
     if (launchImmediately) {
@@ -702,6 +929,7 @@
   }
 
   function handleTap() {
+    if (lbOpen) return;
     audio.unlock();
 
     if (state === 'start') {
@@ -849,6 +1077,15 @@
       rings.splice(0, Math.max(0, currentIdx - 1));
     }
 
+    // İlk kez karşılaşılan engeller için 1 kerelik kısa uyarı
+    if (currentRing.shrinkable && !shownShrinkTip) {
+      shownShrinkTip = true;
+      spawnPopup(currentRing.x, currentRing.y - currentRing.r - 36, t().ringShrinking, '#ff2a85', 1.0);
+    } else if (nextRing.hazardArc && !shownRedTip) {
+      shownRedTip = true;
+      spawnPopup(nextRing.x, nextRing.y - nextRing.r - 30, t().avoidRed, '#ff2a85', 1.05);
+    }
+
     targetCamY = currentRing.y - height * 0.72;
     state = 'orbit';
   }
@@ -885,6 +1122,7 @@
     bestVal.textContent = String(best);
     updateSkinButton();
     gameOverOverlay.classList.remove('hidden');
+    submitScore(score, maxStreak, false);
   }
 
   // --- Güncelleme ---
@@ -1431,6 +1669,68 @@
     applyLanguage();
   });
 
+  lbBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  lbBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+  lbBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.unlock();
+    openLeaderboard();
+  });
+
+  lbCloseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeLeaderboard();
+  });
+
+  lbOverlay.addEventListener('click', (e) => {
+    if (e.target === lbOverlay) closeLeaderboard();
+  });
+
+  lbOverlay.addEventListener('touchstart', (e) => {
+    e.stopPropagation();
+  }, { passive: true });
+
+  lbTabToday.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fetchLeaderboard('today');
+  });
+
+  lbTabAll.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fetchLeaderboard('all');
+  });
+
+  saveNameBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const d = t();
+    const cleaned = playerNameInput.value.trim().slice(0, 14);
+    if (cleaned.length < 2) {
+      playerNameInput.placeholder = d.lbInvalidName;
+      playerNameInput.focus();
+      return;
+    }
+    playerName = cleaned;
+    savePlayerName(playerName);
+    saveNameBtn.textContent = d.lbSaved;
+    setTimeout(() => {
+      saveNameBtn.textContent = t().lbSave;
+    }, 1500);
+    // Mevcut rekoru da tabloya yolla
+    if (best > 0) {
+      await submitScore(best, maxStreak, true);
+    }
+    fetchLeaderboard(lbPeriod);
+  });
+
+  playerNameInput.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') saveNameBtn.click();
+  });
+
+  window.addEventListener('online', () => {
+    flushPendingScore();
+  });
+
   muteBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     audio.unlock();
@@ -1489,5 +1789,6 @@
   updateSoundIcons();
   applyLanguage();
   resetRun(false);
+  flushPendingScore();
   requestAnimationFrame(loop);
 })();

@@ -40,6 +40,7 @@
     <div id="targetBadge" class="target-badge hidden"></div>
 
     <div class="top-actions">
+      <button id="lbBtn" class="icon-btn lb-btn" type="button" aria-label="Liderlik Tablosu" title="Liderlik Tablosu">🏆</button>
       <button id="langBtn" class="lang-btn" type="button" aria-label="Dil / Language" title="TR / EN">TR</button>
       <button id="muteBtn" class="icon-btn" type="button" aria-label="Sesi Aç veya Kapat" title="Ses (M)">
         <svg id="soundOnIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -98,7 +99,30 @@
         <button id="shareBtn" class="btn btn-share" type="button">MEYDAN OKU</button>
         <button id="restartBtn" class="btn btn-play" type="button">TEKRAR OYNA</button>
       </div>
+      <p id="lbStatus" class="lb-status"></p>
       <p id="instantHint" class="instant-hint">Hemen yeniden başlamak için herhangi bir yere dokun</p>
+    </div>
+  </section>
+
+  <!-- Global Liderlik Tablosu -->
+  <section id="lbOverlay" class="gameover-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="gameover-card lb-card">
+      <div class="lb-head">
+        <h2 id="lbTitle" class="lb-title">🏆 LİDERLİK TABLOSU</h2>
+        <button id="lbCloseBtn" class="lb-close" type="button" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="lb-name-row">
+        <input id="playerNameInput" class="lb-input" type="text" maxlength="14" placeholder="Takma ad (2-14)" autocomplete="nickname" />
+        <button id="saveNameBtn" class="btn btn-play lb-save-btn" type="button">KAYDET</button>
+      </div>
+
+      <div class="lb-tabs" role="tablist">
+        <button id="lbTabToday" class="lb-tab active" type="button" role="tab" aria-selected="true">BUGÜN</button>
+        <button id="lbTabAll" class="lb-tab" type="button" role="tab" aria-selected="false">TÜM ZAMANLAR</button>
+      </div>
+
+      <div id="lbList" class="lb-list" aria-live="polite"></div>
     </div>
   </section>
 </body>
