@@ -64,6 +64,7 @@
   const DEVICE_KEY = 'orbit_snap_device_id';
   const PENDING_SCORE_KEY = 'orbit_snap_pending_score';
   const SUBMITTED_BEST_KEY = 'orbit_snap_submitted_best';
+  const BEST_META_KEY = 'orbit_snap_best_meta';
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
   const I18N = {
@@ -532,7 +533,115 @@
     }
   }
 
+  function loadBestRunMeta() {
+    try {
+      const raw = localStorage.getItem(BEST_META_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Yoksay
+    }
+    return null;
+  }
+
+  function saveBestRunMeta(meta) {
+    try {
+      localStorage.setItem(BEST_META_KEY, JSON.stringify(meta));
+    } catch {
+      // Yoksay
+    }
+  }
+
+  // RFC 1321 pure-JS MD5 (Postgres md5() ile birebir aynı çıktı)
+  function md5(str) {
+    const bytes = new TextEncoder().encode(str);
+    const n = bytes.length;
+    const words = [];
+    for (let i = 0; i < n; i++) {
+      words[i >> 2] = (words[i >> 2] || 0) | (bytes[i] << ((i % 4) * 8));
+    }
+    words[n >> 2] = (words[n >> 2] || 0) | (0x80 << ((n % 4) * 8));
+    const bitLen = n * 8;
+    const totalWords = (((n + 8) >> 6) + 1) * 16;
+    while (words.length < totalWords) words.push(0);
+    words[totalWords - 2] = bitLen >>> 0;
+    words[totalWords - 1] = Math.floor(bitLen / 0x100000000);
+
+    const rot = (x, c) => (x << c) | (x >>> (32 - c));
+    const add = (x, y) => (x + y) >>> 0;
+    const s = [
+      7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+      5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+      4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+      6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+    ];
+    const k = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0);
+
+    let a0 = 0x67452301;
+    let b0 = 0xefcdab89;
+    let c0 = 0x98badcfe;
+    let d0 = 0x10325476;
+
+    for (let off = 0; off < totalWords; off += 16) {
+      let a = a0, b = b0, c = c0, d = d0;
+      for (let i = 0; i < 64; i++) {
+        let f, g;
+        if (i < 16) {
+          f = (b & c) | (~b & d);
+          g = i;
+        } else if (i < 32) {
+          f = (d & b) | (~d & c);
+          g = (5 * i + 1) % 16;
+        } else if (i < 48) {
+          f = b ^ c ^ d;
+          g = (3 * i + 5) % 16;
+        } else {
+          f = c ^ (b | ~d);
+          g = (7 * i) % 16;
+        }
+        f = add(add(f >>> 0, a), add(k[i], words[off + g] >>> 0));
+        a = d;
+        d = c;
+        c = b;
+        b = add(b, rot(f, s[i]));
+      }
+      a0 = add(a0, a);
+      b0 = add(b0, b);
+      c0 = add(c0, c);
+      d0 = add(d0, d);
+    }
+
+    const toHex = (num) => {
+      let out = '';
+      for (let i = 0; i < 4; i++) {
+        out += ((num >>> (i * 8)) & 0xff).toString(16).padStart(2, '0');
+      }
+      return out;
+    };
+    return toHex(a0) + toHex(b0) + toHex(c0) + toHex(d0);
+  }
+
+  function makeRunMeta(val) {
+    const cleanScore = Math.min(250, Math.floor(val));
+    const saved = loadBestRunMeta();
+    if (saved && saved.score === cleanScore && saved.jumps >= Math.ceil(cleanScore / 9)) {
+      return {
+        jumps: Math.floor(saved.jumps),
+        durationMs: Math.max(Math.floor(saved.jumps) * 430, Math.floor(saved.durationMs || 0)),
+      };
+    }
+    if (cleanScore === score && runJumps >= Math.ceil(cleanScore / 9)) {
+      const dur = Math.max(runJumps * 430, Math.floor(performance.now() - runStartMs));
+      return { jumps: runJumps, durationMs: dur };
+    }
+    // Eski yerel rekoru ilk kez kaydeden oyuncular için tutarlı koşu özeti
+    const estJumps = Math.max(Math.ceil(cleanScore / 2), 1);
+    return { jumps: estJumps, durationMs: estJumps * 850 };
+  }
+
   async function postScoreRow(payload) {
+    const jumps = Math.floor(payload.jumps || 1);
+    const durationMs = Math.floor(payload.duration_ms || jumps * 850);
+    const sig = md5(`${deviceId}:${payload.score}:${jumps}:${durationMs}:osnap9x7k`);
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_player_score`, {
       method: 'POST',
       headers: {
@@ -546,6 +655,9 @@
         p_score: payload.score,
         p_skin: payload.skin,
         p_max_streak: payload.max_streak,
+        p_jumps: jumps,
+        p_duration_ms: durationMs,
+        p_sig: sig,
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -576,16 +688,19 @@
       if (!silent) lbStatus.textContent = d.lbNeedName;
       return { status: 'no_name' };
     }
-    const cleanVal = Math.min(500, Math.floor(val));
+    const cleanVal = Math.min(250, Math.floor(val));
     if (cleanVal <= submittedBest) {
       if (!silent) lbStatus.textContent = d.lbAlreadyBest(submittedBest);
       return { status: 'already_best' };
     }
+    const meta = makeRunMeta(cleanVal);
     const payload = {
       player_name: playerName.slice(0, 14),
       score: cleanVal,
       skin: getSkinObj().id,
       max_streak: Math.max(0, Math.floor(streakVal)),
+      jumps: meta.jumps,
+      duration_ms: meta.durationMs,
     };
     try {
       const result = await postScoreRow(payload);
@@ -808,6 +923,8 @@
   let score = 0;
   let best = loadBest();
   let startBest = best;
+  let runJumps = 0;
+  let runStartMs = performance.now();
   let selectedSkin = loadSkin();
   const deviceId = loadOrCreateDeviceId();
   let playerName = loadPlayerName();
@@ -1121,6 +1238,8 @@
   function resetRun(launchImmediately = false) {
     score = 0;
     startBest = best;
+    runJumps = 0;
+    runStartMs = performance.now();
     streak = 0;
     maxStreak = 0;
     ringIndex = 0;
@@ -1194,6 +1313,7 @@
       startPrompt.classList.add('hidden');
       scoreDisplay.classList.remove('hidden');
       state = 'orbit';
+      runStartMs = performance.now();
       cgGameplayStart();
       trackEvent('game_start', { lang });
       spawnPopup(currentRing.x, currentRing.y - currentRing.r - 28, t().aimAndTap, '#ffd166', 1.05);
@@ -1317,7 +1437,15 @@
       spawnPopup(targetRing.x, targetRing.y - targetRing.r - 40, t().goldenRing, '#ffd166', 1.18);
     }
 
+    runJumps += isDoubleSkip ? 2 : 1;
     bumpScoreUi();
+    if (score >= best && score > 0) {
+      saveBestRunMeta({
+        score: Math.min(250, score),
+        jumps: runJumps,
+        durationMs: Math.max(runJumps * 430, Math.floor(performance.now() - runStartMs)),
+      });
+    }
 
     targetRing.captured = true;
     targetRing.pulse = 1;
