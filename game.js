@@ -378,6 +378,32 @@
       if (env && env !== 'disabled') {
         cgSdk = window.CrazyGames.SDK;
         cgReady = true;
+
+        // CrazyGames inceleme şartı: kullanıcı açıkça dil seçmediyse varsayılan İngilizce aç
+        let savedLang = null;
+        try {
+          savedLang = localStorage.getItem(LANG_KEY);
+        } catch {
+          savedLang = null;
+        }
+        if (savedLang !== 'tr' && savedLang !== 'en') {
+          lang = 'en';
+          applyLanguage();
+        }
+
+        // CrazyGames host mute ayarını senkronize et
+        const applyCgSettings = (settings) => {
+          if (settings && typeof settings.muteAudio === 'boolean') {
+            audio.muted = settings.muteAudio;
+            updateSoundIcons();
+          }
+        };
+        if (cgSdk.game && cgSdk.game.settings) {
+          applyCgSettings(cgSdk.game.settings);
+        }
+        if (cgSdk.game && typeof cgSdk.game.addSettingsChangeListener === 'function') {
+          cgSdk.game.addSettingsChangeListener(applyCgSettings);
+        }
       }
     } catch {
       cgReady = false;
