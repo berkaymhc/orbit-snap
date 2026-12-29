@@ -36,6 +36,7 @@
   const goNameInput = document.getElementById('goNameInput');
   const goSaveScoreBtn = document.getElementById('goSaveScoreBtn');
   const goOpenLbBtn = document.getElementById('goOpenLbBtn');
+  const continueAdBtn = document.getElementById('continueAdBtn');
   const shareBtn = document.getElementById('shareBtn');
   const restartBtn = document.getElementById('restartBtn');
   const lbStatus = document.getElementById('lbStatus');
@@ -119,6 +120,8 @@
       lbQuickAdd: 'TABLOYA EKLE',
       lbQuickPlaceholder: (b) => `Adını yaz (en iyi: ${b})`,
       lbViewBoard: '🏆 Liderlik Tablosunu Gör',
+      continueAd: '1 KEZ DEVAM ET (REKLAM)',
+      continueErr: 'Reklam yüklenemedi, tekrar dene.',
       skins: { neon: 'NEON', gold: 'ALTIN KUYRUK', ghost: 'HAYALET', volt: 'YILDIRIM', nova: 'SÜPERNOVA' },
       medals: {
         legend: 'EFSANE MADALYA',
@@ -182,6 +185,8 @@
       lbQuickAdd: 'SUBMIT',
       lbQuickPlaceholder: (b) => `Nickname (best: ${b})`,
       lbViewBoard: '🏆 View Leaderboard',
+      continueAd: 'CONTINUE ONCE (AD)',
+      continueErr: 'Ad unavailable, try again.',
       skins: { neon: 'NEON', gold: 'GOLD TAIL', ghost: 'GHOST', volt: 'VOLT', nova: 'SUPERNOVA' },
       medals: {
         legend: 'LEGEND MEDAL',
@@ -354,6 +359,56 @@
   function saveSkin(id) {
     try {
       localStorage.setItem(SKIN_KEY, id);
+    } catch {
+      // Yoksay
+    }
+  }
+
+  // --- CrazyGames SDK v3 (Opsiyonel: sadece CrazyGames üzerinde aktif olur) ---
+  let cgSdk = null;
+  let cgReady = false;
+  let cgPlaying = false;
+  let usedContinue = false;
+
+  async function initCrazyGames() {
+    try {
+      if (!window.CrazyGames || !window.CrazyGames.SDK) return;
+      await window.CrazyGames.SDK.init();
+      const env = window.CrazyGames.SDK.environment;
+      if (env && env !== 'disabled') {
+        cgSdk = window.CrazyGames.SDK;
+        cgReady = true;
+      }
+    } catch {
+      cgReady = false;
+      cgSdk = null;
+    }
+  }
+
+  function cgGameplayStart() {
+    if (!cgReady || cgPlaying) return;
+    cgPlaying = true;
+    try {
+      cgSdk.game.gameplayStart();
+    } catch {
+      // Yoksay
+    }
+  }
+
+  function cgGameplayStop() {
+    if (!cgReady || !cgPlaying) return;
+    cgPlaying = false;
+    try {
+      cgSdk.game.gameplayStop();
+    } catch {
+      // Yoksay
+    }
+  }
+
+  function cgHappytime() {
+    if (!cgReady) return;
+    try {
+      cgSdk.game.happytime();
     } catch {
       // Yoksay
     }
@@ -665,6 +720,7 @@
   }
 
   function openLeaderboard() {
+    cgGameplayStop();
     lbOpen = true;
     lbNameMsg.textContent = '';
     lbNameMsg.classList.remove('ok');
@@ -694,6 +750,7 @@
     restartBtn.textContent = d.replay;
     goSaveScoreBtn.textContent = d.lbQuickAdd;
     goOpenLbBtn.textContent = d.lbViewBoard;
+    continueAdBtn.textContent = d.continueAd;
     goNameInput.placeholder = d.lbQuickPlaceholder(best);
     instantHint.textContent = d.instantHint;
     lbTitle.textContent = d.lbTitle;
@@ -1019,6 +1076,7 @@
           vibrate([20, 15, 30]);
           spawnPopup(width * 0.5, height * 0.2, d.newSkin(d.skins[s.id]), '#ffd166', 1.25);
           updateSkinButton();
+          cgHappytime();
           trackEvent('skin_unlock', { skin: s.id, score });
         }
       }
@@ -1047,6 +1105,8 @@
     flashAlpha = 0;
     deathTimer = 0;
     deathImpact = null;
+    usedContinue = false;
+    continueAdBtn.classList.add('hidden');
     deathReasonEl.classList.add('hidden');
     particles = [];
     shockwaves = [];
@@ -1091,6 +1151,7 @@
       startPrompt.classList.add('hidden');
       scoreDisplay.classList.remove('hidden');
       state = 'orbit';
+      cgGameplayStart();
       trackEvent('game_start', { lang });
     } else {
       startPrompt.classList.remove('hidden');
@@ -1107,6 +1168,7 @@
       startPrompt.classList.add('hidden');
       scoreDisplay.classList.remove('hidden');
       state = 'orbit';
+      cgGameplayStart();
       trackEvent('game_start', { lang });
       spawnPopup(currentRing.x, currentRing.y - currentRing.r - 28, t().aimAndTap, '#ffd166', 1.05);
       return;
@@ -1195,6 +1257,7 @@
       spawnParticles(orb.x, orb.y, '#ffd166', 28, 90, 320, 4);
       spawnPopup(targetRing.x, targetRing.y - targetRing.r - 20, t().doubleJump(pts), '#ffd166', 1.3);
       audio.playSnap(true, Math.min(8, streak + 2));
+      cgHappytime();
     } else if (isPerfect) {
       streak += 1;
       if (streak > maxStreak) maxStreak = streak;
@@ -1296,8 +1359,10 @@
   function finalizeGameOver() {
     state = 'gameover';
     canRestartAt = performance.now() + 260;
+    cgGameplayStop();
 
     const isNewRecord = score > 0 && score >= best && score > startBest;
+    if (isNewRecord) cgHappytime();
     if (score > startBest) saveBest(score);
     trackEvent('game_over', { score, max_streak: maxStreak, best, lang });
 
@@ -1324,6 +1389,8 @@
 
     bestVal.textContent = String(best);
     updateSkinButton();
+    const canOfferContinue = cgReady && !usedContinue && score >= 10;
+    continueAdBtn.classList.toggle('hidden', !canOfferContinue);
     gameOverOverlay.classList.remove('hidden');
 
     const topScore = Math.max(score, best);
@@ -1983,6 +2050,60 @@
     goInlineLb.classList.add('hidden');
   });
 
+  continueAdBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    continueAdBtn.blur();
+    if (!cgReady || usedContinue) return;
+    const prevMuted = audio.muted;
+    audio.muted = true;
+    updateSoundIcons();
+    continueAdBtn.disabled = true;
+
+    const restore = () => {
+      audio.muted = prevMuted;
+      updateSoundIcons();
+      continueAdBtn.disabled = false;
+    };
+
+    try {
+      cgSdk.ad.requestAd('rewarded', {
+        adStarted: () => {
+          audio.muted = true;
+        },
+        adFinished: () => {
+          restore();
+          usedContinue = true;
+          continueAdBtn.classList.add('hidden');
+          gameOverOverlay.classList.add('hidden');
+          deathReasonEl.classList.add('hidden');
+          deathImpact = null;
+          if (currentRing) {
+            currentRing.stayTime = 0;
+            currentRing.r = currentRing.baseR;
+            orb.angle = currentRing.hazardArc
+              ? currentRing.hazardArc.angle + Math.PI
+              : -Math.PI * 0.5;
+            orb.x = currentRing.x + Math.cos(orb.angle) * currentRing.r;
+            orb.y = currentRing.y + Math.sin(orb.angle) * currentRing.r;
+          }
+          orb.vx = 0;
+          orb.vy = 0;
+          orb.trail = [];
+          state = 'orbit';
+          cgGameplayStart();
+          spawnPopup(currentRing.x, currentRing.y - currentRing.r - 28, t().aimAndTap, '#38ef7d', 1.1);
+        },
+        adError: () => {
+          restore();
+          lbStatus.textContent = t().continueErr;
+        },
+      });
+    } catch {
+      restore();
+      lbStatus.textContent = t().continueErr;
+    }
+  });
+
   goOpenLbBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     audio.unlock();
@@ -2113,5 +2234,6 @@
   resetRun(false);
   flushPendingScore();
   syncBestFromServer();
+  initCrazyGames();
   requestAnimationFrame(loop);
 })();

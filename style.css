@@ -476,6 +476,14 @@ body {
   transform: scale(0.95);
 }
 
+.btn-continue {
+  width: 100%;
+  margin-bottom: 8px;
+  color: #041712;
+  background: linear-gradient(120deg, #38ef7d, #00f5d4);
+  box-shadow: 0 8px 22px rgba(56, 239, 125, 0.32);
+}
+
 .go-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
