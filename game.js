@@ -665,16 +665,21 @@
   }
 
   async function isNameTakenByOther(name) {
-    const url = `${SUPABASE_URL}/rest/v1/scores?select=device_id&player_name=ilike.${encodeURIComponent(name)}&limit=1`;
-    const res = await fetch(url, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/check_name_available`, {
+      method: 'POST',
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
       },
+      body: JSON.stringify({
+        p_device_id: deviceId,
+        p_player_name: name,
+      }),
     });
     if (!res.ok) return false;
-    const rows = await res.json();
-    return Array.isArray(rows) && rows.length > 0 && rows[0].device_id !== deviceId;
+    const available = await res.json();
+    return available === false;
   }
 
   async function submitScore(val, streakVal = maxStreak, silent = false) {
@@ -822,25 +827,27 @@
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
       };
-      let rows = [];
-      const byDev = await fetch(
-        `${SUPABASE_URL}/rest/v1/scores?select=player_name,score&device_id=eq.${encodeURIComponent(deviceId)}&limit=1`,
-        { headers }
-      );
+      let row = null;
+      const byDev = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_my_score`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_device_id: deviceId }),
+      });
       if (byDev.ok) {
-        rows = await byDev.json();
+        row = await byDev.json();
       }
-      if ((!rows || rows.length === 0) && playerName && playerName.length >= 2) {
+      if (!row && playerName && playerName.length >= 2) {
         const byName = await fetch(
           `${SUPABASE_URL}/rest/v1/scores?select=player_name,score&player_name=ilike.${encodeURIComponent(playerName)}&limit=1`,
           { headers }
         );
         if (byName.ok) {
-          rows = await byName.json();
+          const rows = await byName.json();
+          if (Array.isArray(rows) && rows.length > 0) row = rows[0];
         }
       }
-      if (Array.isArray(rows) && rows.length > 0) {
-        const serverScore = Number(rows[0].score) || 0;
+      if (row && typeof row.score === 'number') {
+        const serverScore = Number(row.score) || 0;
         if (serverScore > best) {
           best = serverScore;
           saveBest(best);
