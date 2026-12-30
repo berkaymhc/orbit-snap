@@ -984,12 +984,45 @@
   }
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
+    const oldWidth = width;
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.round(rect.width || window.innerWidth || 400);
+    const cssH = Math.round(rect.height || window.innerHeight || 760);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(cssW * nextDpr);
+    const targetH = Math.round(cssH * nextDpr);
+
+    dpr = nextDpr;
+    width = cssW;
+    height = cssH;
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Mobil adres çubuğu veya yön değişiminde sahneyi yatayda ortada tut
+    if (oldWidth > 0 && oldWidth !== width && rings.length > 0) {
+      const shiftX = (width - oldWidth) * 0.5;
+      for (const r of rings) {
+        r.baseX += shiftX;
+        r.x += shiftX;
+      }
+      for (const st of stars) {
+        st.x += shiftX;
+      }
+      orb.x += shiftX;
+      for (const pt of orb.trail) {
+        pt.x += shiftX;
+      }
+      if (deathImpact) deathImpact.x += shiftX;
+      if (currentRing) {
+        targetCamY = currentRing.y - height * 0.72;
+        camY = targetCamY;
+      }
+    }
+
     initBgStars();
   }
 
@@ -2030,6 +2063,22 @@
   }
 
   function render() {
+    // Mobil WebView/tarayıcı DPR ve boyut kaymasına karşı her karede kendini düzelt
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.round(rect.width || window.innerWidth || width);
+    const cssH = Math.round(rect.height || window.innerHeight || height);
+    const curDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (
+      cssW !== width ||
+      cssH !== height ||
+      curDpr !== dpr ||
+      canvas.width !== Math.round(cssW * curDpr) ||
+      canvas.height !== Math.round(cssH * curDpr)
+    ) {
+      resize();
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const pal = getPalette();
     ctx.save();
     if (shakeMag > 0.2) {
@@ -2063,6 +2112,10 @@
 
   // --- Olaylar ---
   window.addEventListener('resize', resize);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+  }
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
   canvas.addEventListener(
     'touchstart',
