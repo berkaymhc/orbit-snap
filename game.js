@@ -20,6 +20,8 @@
   const startPrompt = document.getElementById('startPrompt');
   const miniTag = document.getElementById('miniTag');
   const gameSub = document.getElementById('gameSub');
+  const installBtn = document.getElementById('installBtn');
+  const iosInstallHint = document.getElementById('iosInstallHint');
   const skinBtn = document.getElementById('skinBtn');
   const tapCta = document.getElementById('tapCta');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
@@ -123,7 +125,19 @@
       lbViewBoard: '🏆 Liderlik Tablosunu Gör',
       continueAd: '1 KEZ DEVAM ET (REKLAM)',
       continueErr: 'Reklam yüklenemedi, tekrar dene.',
-      skins: { neon: 'NEON', gold: 'ALTIN KUYRUK', ghost: 'HAYALET', volt: 'YILDIRIM', nova: 'SÜPERNOVA' },
+      installBtn: 'UYGULAMAYI YÜKLE',
+      iosHint: 'Alt ortadaki Paylaş butonuna dokun ve "Ana Ekrana Ekle" seç',
+      skins: {
+        neon: 'NEON',
+        bird: 'NEON KUŞ',
+        cat: 'SİBER KEDİ',
+        gold: 'ALTIN KUYRUK',
+        alien: 'UZAYLI',
+        ghost: 'HAYALET',
+        volt: 'YILDIRIM',
+        rage: 'SİNİRLİ KAFA',
+        nova: 'SÜPERNOVA',
+      },
       medals: {
         legend: 'EFSANE MADALYA',
         diamond: 'ELMAS MADALYA',
@@ -188,7 +202,19 @@
       lbViewBoard: '🏆 View Leaderboard',
       continueAd: 'CONTINUE ONCE (AD)',
       continueErr: 'Ad unavailable, try again.',
-      skins: { neon: 'NEON', gold: 'GOLD TAIL', ghost: 'GHOST', volt: 'VOLT', nova: 'SUPERNOVA' },
+      installBtn: 'INSTALL APP',
+      iosHint: 'Tap Share at the bottom and choose "Add to Home Screen"',
+      skins: {
+        neon: 'NEON',
+        bird: 'NEON BIRD',
+        cat: 'CYBER CAT',
+        gold: 'GOLD TAIL',
+        alien: 'ALIEN',
+        ghost: 'GHOST',
+        volt: 'VOLT',
+        rage: 'RAGE FACE',
+        nova: 'SUPERNOVA',
+      },
       medals: {
         legend: 'LEGEND MEDAL',
         diamond: 'DIAMOND MEDAL',
@@ -218,11 +244,17 @@
 
   const SKINS = [
     { id: 'neon', req: 0 },
+    { id: 'bird', req: 0 },
+    { id: 'cat', req: 10 },
     { id: 'gold', req: 15 },
+    { id: 'alien', req: 20 },
     { id: 'ghost', req: 30 },
     { id: 'volt', req: 45 },
+    { id: 'rage', req: 50 },
     { id: 'nova', req: 65 },
   ];
+
+  const MASCOT_SKINS = new Set(['bird', 'cat', 'alien', 'rage']);
 
   const PALETTES = [
     { bgTop: '#060814', bgBot: '#0f1636', primary: '#00f5d4', secondary: '#4cc9f0', ring: '#9b5de5' },
@@ -899,6 +931,8 @@
     goSaveScoreBtn.textContent = d.lbQuickAdd;
     goOpenLbBtn.textContent = d.lbViewBoard;
     continueAdBtn.textContent = d.continueAd;
+    installBtn.textContent = d.installBtn;
+    iosInstallHint.textContent = d.iosHint;
     goNameInput.placeholder = d.lbQuickPlaceholder(best);
     instantHint.textContent = d.instantHint;
     lbTitle.textContent = d.lbTitle;
@@ -1893,33 +1927,328 @@
     }
   }
 
+  function drawMascotBody(skinId, r, tNow, isDead, primaryColor) {
+    // Hafif nefes alma ve canlılık
+    const flap = Math.sin(tNow * 0.022);
+    const bob = Math.sin(tNow * 0.014);
+
+    if (skinId === 'bird') {
+      const bodyCol = feverMode ? '#ffd166' : '#00f5d4';
+      // Kanatlar
+      ctx.save();
+      ctx.fillStyle = '#ffd166';
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.95, flap * 2.6, r * 0.56, r * 0.34, -0.35 + flap * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(r * 0.95, flap * 2.6, r * 0.56, r * 0.34, 0.35 - flap * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Tepe tüyü
+      ctx.fillStyle = '#ff2a85';
+      ctx.beginPath();
+      ctx.moveTo(-3, -r * 0.85);
+      ctx.lineTo(0, -r * 1.48);
+      ctx.lineTo(4, -r * 0.82);
+      ctx.closePath();
+      ctx.fill();
+
+      // Yuvarlak kuş gövdesi
+      ctx.shadowColor = bodyCol;
+      ctx.shadowBlur = feverMode ? 24 : 16;
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Karın vurgusu
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.38, r * 0.55, r * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gaga
+      ctx.fillStyle = '#ff9f1c';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.28, r * 0.05);
+      ctx.lineTo(r * 0.28, r * 0.05);
+      ctx.lineTo(0, r * 0.56);
+      ctx.closePath();
+      ctx.fill();
+    } else if (skinId === 'cat') {
+      const bodyCol = feverMode ? '#ffd166' : '#c77dff';
+      // Sivri neon kulaklar
+      ctx.shadowColor = bodyCol;
+      ctx.shadowBlur = feverMode ? 24 : 15;
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.88, -r * 0.15);
+      ctx.lineTo(-r * 0.92, -r * 1.28);
+      ctx.lineTo(-r * 0.18, -r * 0.78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.88, -r * 0.15);
+      ctx.lineTo(r * 0.92, -r * 1.28);
+      ctx.lineTo(r * 0.18, -r * 0.78);
+      ctx.closePath();
+      ctx.fill();
+
+      // Kafa
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // İç kulak üçgenleri
+      ctx.fillStyle = '#00f5d4';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, -r * 0.44);
+      ctx.lineTo(-r * 0.76, -r * 1.02);
+      ctx.lineTo(-r * 0.34, -r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.72, -r * 0.44);
+      ctx.lineTo(r * 0.76, -r * 1.02);
+      ctx.lineTo(r * 0.34, -r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bıyıklar
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.45, r * 0.18);
+      ctx.lineTo(-r * 1.18, r * 0.06);
+      ctx.moveTo(-r * 0.45, r * 0.32);
+      ctx.lineTo(-r * 1.15, r * 0.4);
+      ctx.moveTo(r * 0.45, r * 0.18);
+      ctx.lineTo(r * 1.18, r * 0.06);
+      ctx.moveTo(r * 0.45, r * 0.32);
+      ctx.lineTo(r * 1.15, r * 0.4);
+      ctx.stroke();
+
+      // Burun
+      ctx.fillStyle = '#ff2a85';
+      ctx.beginPath();
+      ctx.moveTo(-2.5, r * 0.12);
+      ctx.lineTo(2.5, r * 0.12);
+      ctx.lineTo(0, r * 0.34);
+      ctx.closePath();
+      ctx.fill();
+    } else if (skinId === 'alien') {
+      const bodyCol = feverMode ? '#ffd166' : '#38ef7d';
+      // Sallanan anten
+      const antX = bob * 3.5;
+      ctx.strokeStyle = bodyCol;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.85);
+      ctx.quadraticCurveTo(antX * 0.6, -r * 1.35, antX, -r * 1.62);
+      ctx.stroke();
+      ctx.fillStyle = '#00f5d4';
+      ctx.shadowColor = '#00f5d4';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(antX, -r * 1.68, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hafif uzaylı kafa formu
+      ctx.shadowColor = bodyCol;
+      ctx.shadowBlur = feverMode ? 24 : 16;
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.96, r * 1.05, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Hafif alın parlaklığı
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.28, -r * 0.56, r * 0.28, r * 0.14, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (skinId === 'rage') {
+      const bodyCol = feverMode ? '#ffd166' : '#ff4d4d';
+      ctx.shadowColor = '#ff2a85';
+      ctx.shadowBlur = feverMode ? 26 : 18;
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.03, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Kızgın damar işareti (sağ üstte)
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.55, -r * 0.85);
+      ctx.lineTo(r * 0.72, -r * 0.65);
+      ctx.moveTo(r * 0.95, -r * 0.78);
+      ctx.lineTo(r * 0.76, -r * 0.58);
+      ctx.stroke();
+
+      // Sıkmış dişler / ağız (hayattayken)
+      if (!isDead) {
+        ctx.fillStyle = '#200606';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.5, r * 0.22, r, r * 0.38, 3);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.42, r * 0.27, r * 0.84, r * 0.28, 2);
+        ctx.fill();
+        ctx.strokeStyle = '#200606';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.14, r * 0.27);
+        ctx.lineTo(-r * 0.14, r * 0.55);
+        ctx.moveTo(r * 0.14, r * 0.27);
+        ctx.lineTo(r * 0.14, r * 0.55);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = primaryColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Gözler ve ifadeler
+    if (isDead) {
+      // Komik X_X çarpışma yüzü
+      ctx.strokeStyle = '#060814';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      const ex = r * 0.36;
+      const ey = -r * 0.16;
+      const d = 3.1;
+      ctx.beginPath();
+      ctx.moveTo(-ex - d, ey - d);
+      ctx.lineTo(-ex + d, ey + d);
+      ctx.moveTo(-ex + d, ey - d);
+      ctx.lineTo(-ex - d, ey + d);
+      ctx.moveTo(ex - d, ey - d);
+      ctx.lineTo(ex + d, ey + d);
+      ctx.moveTo(ex + d, ey - d);
+      ctx.lineTo(ex - d, ey + d);
+      ctx.stroke();
+
+      // Şaşkın ağız
+      ctx.fillStyle = '#060814';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.36, 3.6, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
+    if (skinId === 'bird') {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-r * 0.36, -r * 0.2, 3.6, 0, Math.PI * 2);
+      ctx.arc(r * 0.36, -r * 0.2, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#060814';
+      ctx.beginPath();
+      ctx.arc(-r * 0.3, -r * 0.2, 1.8, 0, Math.PI * 2);
+      ctx.arc(r * 0.42, -r * 0.2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (skinId === 'cat') {
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.36, -r * 0.16, 3.4, 3.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.36, -r * 0.16, 3.4, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#060814';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.36, -r * 0.16, 1.3, 3.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.36, -r * 0.16, 1.3, 3.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (skinId === 'alien') {
+      ctx.fillStyle = '#060814';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.38, -r * 0.08, 3.6, 5.1, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.38, -r * 0.08, 3.6, 5.1, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.45, -r * 0.24, 1.3, 0, Math.PI * 2);
+      ctx.arc(r * 0.31, -r * 0.24, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      // Küçük uzaylı gülümsemesi
+      ctx.strokeStyle = '#060814';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.34, 3.2, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    } else if (skinId === 'rage') {
+      // Kızgın kaşlar
+      ctx.strokeStyle = '#200606';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.62, -r * 0.44);
+      ctx.lineTo(-r * 0.12, -r * 0.16);
+      ctx.moveTo(r * 0.62, -r * 0.44);
+      ctx.lineTo(r * 0.12, -r * 0.16);
+      ctx.stroke();
+      // Parlayan gözler
+      ctx.fillStyle = '#fff4c2';
+      ctx.beginPath();
+      ctx.arc(-r * 0.36, -r * 0.08, 2.8, 0, Math.PI * 2);
+      ctx.arc(r * 0.36, -r * 0.08, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#200606';
+      ctx.beginPath();
+      ctx.arc(-r * 0.36, -r * 0.08, 1.2, 0, Math.PI * 2);
+      ctx.arc(r * 0.36, -r * 0.08, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawOrbAndAim(pal) {
     if (state === 'gameover') return;
+    const skinId = getSkinObj().id;
+    const isMascot = MASCOT_SKINS.has(skinId);
+    const tNow = performance.now();
+
     if (state === 'dying' && deathImpact) {
-      // Çarpışma anında donmuş top ve nabız gibi atan hedef halkası
+      // Çarpışma anında donmuş karakter ve nabız gibi atan hedef halkası
       const ix = deathImpact.x;
       const iy = deathImpact.y - camY;
-      const pulse = Math.sin(performance.now() * 0.025) * 4;
+      const pulse = Math.sin(tNow * 0.025) * 4;
       ctx.save();
       ctx.strokeStyle = '#ff2a85';
       ctx.lineWidth = 4;
       ctx.shadowColor = '#ff2a85';
       ctx.shadowBlur = 22;
       ctx.beginPath();
-      ctx.arc(ix, iy, orb.r + 12 + pulse, 0, Math.PI * 2);
+      ctx.arc(ix, iy, orb.r + (isMascot ? 16 : 12) + pulse, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(ix, iy, orb.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ff2a85';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      if (isMascot) {
+        ctx.translate(ix, iy);
+        ctx.shadowBlur = 0;
+        drawMascotBody(skinId, orb.r * 1.32, tNow, true, '#ff2a85');
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ix, iy, orb.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ff2a85';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
       ctx.restore();
       return;
     }
-    const skinId = getSkinObj().id;
+
     const color = feverMode
       ? '#ffd166'
       : skinId === 'gold'
@@ -1928,8 +2257,16 @@
       ? '#e0f7ff'
       : skinId === 'volt'
       ? '#4cc9f0'
+      : skinId === 'bird'
+      ? '#00f5d4'
+      : skinId === 'cat'
+      ? '#c77dff'
+      : skinId === 'alien'
+      ? '#38ef7d'
+      : skinId === 'rage'
+      ? '#ff4d4d'
       : skinId === 'nova'
-      ? `hsl(${(performance.now() * 0.22) % 360}, 95%, 68%)`
+      ? `hsl(${(tNow * 0.22) % 360}, 95%, 68%)`
       : pal.primary;
 
     // İz (trail)
@@ -1943,8 +2280,16 @@
           strokeCol = `rgba(224, 247, 255, ${t * 0.45})`;
         } else if (skinId === 'volt') {
           strokeCol = `rgba(76, 201, 240, ${t * 0.8})`;
+        } else if (skinId === 'cat') {
+          strokeCol = `rgba(199, 125, 255, ${t * 0.68})`;
+        } else if (skinId === 'alien') {
+          strokeCol = `rgba(56, 239, 125, ${t * 0.68})`;
+        } else if (skinId === 'rage') {
+          strokeCol = `rgba(255, 77, 77, ${t * 0.72})`;
+        } else if (skinId === 'bird') {
+          strokeCol = `rgba(0, 245, 212, ${t * 0.65})`;
         } else if (skinId === 'nova') {
-          strokeCol = `hsla(${(performance.now() * 0.25 + i * 24) % 360}, 95%, 65%, ${t * 0.72})`;
+          strokeCol = `hsla(${(tNow * 0.25 + i * 24) % 360}, 95%, 65%, ${t * 0.72})`;
         } else {
           strokeCol = `${pal.primary}${Math.floor(t * 140)
             .toString(16)
@@ -1999,28 +2344,32 @@
       ctx.restore();
     }
 
-    // Küre gövdesi
+    // Küre veya maskot gövdesi
     ctx.save();
     ctx.translate(sx, sy);
-    if (skinId === 'ghost') ctx.globalAlpha = 0.78;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = feverMode || skinId === 'nova' ? 28 : 18;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(0, 0, orb.r * 0.48, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Süpernova mini ay uydusu
-    if (skinId === 'nova') {
-      const ma = performance.now() * 0.008;
-      ctx.fillStyle = '#ffd166';
+    if (isMascot) {
+      drawMascotBody(skinId, orb.r * 1.32, tNow, false, color);
+    } else {
+      if (skinId === 'ghost') ctx.globalAlpha = 0.78;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = feverMode || skinId === 'nova' ? 28 : 18;
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(Math.cos(ma) * (orb.r + 7), Math.sin(ma) * (orb.r + 7), 3.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, orb.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, orb.r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Süpernova mini ay uydusu
+      if (skinId === 'nova') {
+        const ma = tNow * 0.008;
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.arc(Math.cos(ma) * (orb.r + 7), Math.sin(ma) * (orb.r + 7), 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -2182,6 +2531,89 @@
     skinBtn.blur();
     audio.unlock();
     cycleSkin();
+  });
+
+  // --- Akıllı PWA Yükleme Butonu (Android + iOS) ---
+  let deferredInstallPrompt = null;
+  const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+  function isAppInstalled() {
+    try {
+      return (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        window.navigator.standalone === true
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function updateInstallUi() {
+    if (isAppInstalled()) {
+      installBtn.classList.add('hidden');
+      iosInstallHint.classList.add('hidden');
+      return;
+    }
+    if (deferredInstallPrompt || isIosDevice) {
+      installBtn.classList.remove('hidden');
+    } else {
+      installBtn.classList.add('hidden');
+      iosInstallHint.classList.add('hidden');
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallUi();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    installBtn.classList.add('hidden');
+    iosInstallHint.classList.add('hidden');
+    trackEvent('pwa_install', { lang });
+  });
+
+  if (window.matchMedia) {
+    try {
+      const dm = window.matchMedia('(display-mode: standalone)');
+      if (dm && typeof dm.addEventListener === 'function') {
+        dm.addEventListener('change', updateInstallUi);
+      }
+    } catch {
+      // Yoksay
+    }
+  }
+
+  installBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  installBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+  installBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    installBtn.blur();
+    if (isAppInstalled()) {
+      updateInstallUi();
+      return;
+    }
+    if (deferredInstallPrompt) {
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      try {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          installBtn.classList.add('hidden');
+          iosInstallHint.classList.add('hidden');
+        }
+      } catch {
+        // Yoksay
+      }
+      return;
+    }
+    if (isIosDevice) {
+      iosInstallHint.classList.toggle('hidden');
+    }
   });
 
   langBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
@@ -2445,6 +2877,7 @@
   resize();
   updateSoundIcons();
   applyLanguage();
+  updateInstallUi();
   resetRun(false);
   flushPendingScore();
   syncBestFromServer();

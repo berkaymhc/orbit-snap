@@ -1,4 +1,4 @@
-const CACHE_NAME = 'neon-orbit-snap-v14';
+const CACHE_NAME = 'neon-orbit-snap-v15';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,8 @@ const ASSETS = [
   './game.js',
   './manifest.json',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

@@ -248,7 +248,46 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  max-width: 320px;
+}
+
+.install-btn {
+  pointer-events: auto;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 239, 125, 0.72);
+  background: linear-gradient(120deg, rgba(0, 245, 212, 0.2), rgba(56, 239, 125, 0.2));
+  color: #baffde;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 0 18px rgba(0, 245, 212, 0.28);
+  transition: transform 0.1s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.install-btn:active {
+  transform: scale(0.94);
+}
+
+.ios-install-hint {
+  pointer-events: auto;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: rgba(8, 12, 26, 0.88);
+  border: 1px solid rgba(0, 245, 212, 0.38);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .skin-btn {
