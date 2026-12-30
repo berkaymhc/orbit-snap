@@ -8,6 +8,7 @@
   const bestLabel = document.getElementById('bestLabel');
   const bestVal = document.getElementById('bestVal');
   const targetBadge = document.getElementById('targetBadge');
+  const topSkinBtn = document.getElementById('topSkinBtn');
   const lbBtn = document.getElementById('lbBtn');
   const langBtn = document.getElementById('langBtn');
   const muteBtn = document.getElementById('muteBtn');
@@ -37,6 +38,7 @@
   const goInlineLb = document.getElementById('goInlineLb');
   const goNameInput = document.getElementById('goNameInput');
   const goSaveScoreBtn = document.getElementById('goSaveScoreBtn');
+  const goSkinBtn = document.getElementById('goSkinBtn');
   const goOpenLbBtn = document.getElementById('goOpenLbBtn');
   const continueAdBtn = document.getElementById('continueAdBtn');
   const shareBtn = document.getElementById('shareBtn');
@@ -1237,10 +1239,13 @@
     const cur = getSkinObj();
     const curName = t().skins[cur.id];
     const nextLocked = SKINS.find((s) => best < s.req);
-    skinBtn.textContent = t().skinBtn(curName, nextLocked ? nextLocked.req : null);
+    const label = t().skinBtn(curName, nextLocked ? nextLocked.req : null);
+    skinBtn.textContent = label;
+    goSkinBtn.textContent = label;
+    topSkinBtn.title = curName;
   }
 
-  function cycleSkin() {
+  function cycleSkin(showPopup = false) {
     const unlocked = SKINS.filter((s) => best >= s.req);
     if (unlocked.length <= 1) return;
     const idx = unlocked.findIndex((s) => s.id === selectedSkin);
@@ -1250,6 +1255,15 @@
     updateSkinButton();
     audio.playStar();
     vibrate(10);
+    if (showPopup && state !== 'gameover' && state !== 'dying') {
+      spawnPopup(
+        clamp(orb.x, 90, width - 90),
+        clamp(orb.y - 34, camY + 90, camY + height - 60),
+        t().skins[selectedSkin],
+        '#ffd166',
+        1.05
+      );
+    }
   }
 
   function updateTargetHud() {
@@ -2530,7 +2544,25 @@
     e.stopPropagation();
     skinBtn.blur();
     audio.unlock();
-    cycleSkin();
+    cycleSkin(false);
+  });
+
+  topSkinBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  topSkinBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+  topSkinBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    topSkinBtn.blur();
+    audio.unlock();
+    cycleSkin(true);
+  });
+
+  goSkinBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  goSkinBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+  goSkinBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    goSkinBtn.blur();
+    audio.unlock();
+    cycleSkin(false);
   });
 
   // --- Akıllı PWA Yükleme Butonu (Android + iOS) ---

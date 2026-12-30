@@ -18,7 +18,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
   <title>ORBIT SNAP</title>
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-M59MBZ4NRX"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -27,7 +27,7 @@
     gtag('config', 'G-M59MBZ4NRX');
   </script>
   <script defer src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
-  <script defer src="game.js?v=15"></script>
+  <script defer src="game.js?v=16"></script>
 </head>
 <body>
   <canvas id="gameCanvas" aria-label="ORBIT SNAP oyun alanı"></canvas>
@@ -42,6 +42,7 @@
     <div id="targetBadge" class="target-badge hidden"></div>
 
     <div class="top-actions">
+      <button id="topSkinBtn" class="icon-btn top-skin-btn" type="button" aria-label="Skin Değiştir" title="Skin Değiştir">🎭</button>
       <button id="lbBtn" class="icon-btn lb-btn" type="button" aria-label="Liderlik Tablosu" title="Liderlik Tablosu">🏆</button>
       <button id="langBtn" class="lang-btn" type="button" aria-label="Dil / Language" title="TR / EN">TR</button>
       <button id="muteBtn" class="icon-btn" type="button" aria-label="Sesi Aç veya Kapat" title="Ses (M)">
@@ -109,6 +110,7 @@
         <button id="shareBtn" class="btn btn-share" type="button">MEYDAN OKU</button>
         <button id="restartBtn" class="btn btn-play" type="button">TEKRAR OYNA</button>
       </div>
+      <button id="goSkinBtn" class="skin-btn go-skin-btn" type="button">SKİN: NEON</button>
       <button id="goOpenLbBtn" class="go-lb-link" type="button">🏆 Liderlik Tablosunu Gör</button>
       <p id="lbStatus" class="lb-status"></p>
       <p id="instantHint" class="instant-hint">Hemen yeniden başlamak için herhangi bir yere dokun</p>
